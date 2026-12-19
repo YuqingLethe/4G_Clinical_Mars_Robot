@@ -53,8 +53,7 @@ class SamplesTest {
         int exitCode = new Main(
                 new ByteArrayInputStream(new byte[0]),
                 new PrintStream(out, true, StandardCharsets.UTF_8),
-                new PrintStream(err, true, StandardCharsets.UTF_8),
-                false).run(argsFor(name).toArray(String[]::new));
+                new PrintStream(err, true, StandardCharsets.UTF_8)).run(argsFor(name).toArray(String[]::new));
 
         assertEquals(Main.EXIT_OK, exitCode, err.toString(StandardCharsets.UTF_8));
         assertEquals(Files.readAllLines(expected), out.toString(StandardCharsets.UTF_8).lines().toList());

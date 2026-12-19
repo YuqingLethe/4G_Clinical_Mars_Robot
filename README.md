@@ -4,17 +4,31 @@ Toy robot on a 5x5 table, driven by `PLACE X,Y,F`, `MOVE`, `LEFT`, `RIGHT` and `
 
 ## Quick start
 
-Requires JDK 21+. Maven is not needed (wrapper included; use `mvnw.cmd` on Windows).
+Requires JDK 21+. Maven is not needed (wrapper included).
 
-| Task | Command |
+| Task | macOS / Linux | Windows (PowerShell) |
+|---|---|---|
+| Build + run all tests | `./mvnw clean verify` | `.\mvnw.cmd clean verify` |
+| Run a file | `java -jar target/mars-robot-1.0-SNAPSHOT.jar samples/example-c.txt` | `java -jar target\mars-robot-1.0-SNAPSHOT.jar samples\example-c.txt` |
+| Pipe stdin | `printf 'PLACE 0,0,NORTH\nMOVE\nREPORT\n' \| java -jar target/mars-robot-1.0-SNAPSHOT.jar` | `"PLACE 0,0,NORTH","MOVE","REPORT" \| java -jar target\mars-robot-1.0-SNAPSHOT.jar` |
+| Type commands | `java -jar target/mars-robot-1.0-SNAPSHOT.jar` | `java -jar target\mars-robot-1.0-SNAPSHOT.jar` |
+| From an IDE | Run `com.yoki.marsrobot.cli.Main` (add `-v` as a program argument) | same |
+
+| Option | Effect |
 |---|---|
-| Build + run all tests | `./mvnw clean verify` |
-| Run a file | `java -jar target/mars-robot-1.0-SNAPSHOT.jar samples/example-c.txt` |
-| Pipe stdin | `printf 'PLACE 0,0,NORTH\nMOVE\nREPORT\n' \| java -jar target/mars-robot-1.0-SNAPSHOT.jar` |
-| Type interactively | `java -jar target/mars-robot-1.0-SNAPSHOT.jar` (Ctrl-D to finish) |
-| Explain ignored commands | add `-v` / `--verbose` (reasons go to stderr) |
-| Custom table size | add `-s` / `--size WxH`, e.g. `java -jar target/mars-robot-1.0-SNAPSHOT.jar --size 3x3 samples/small-table.txt` |
-| Help | `-h` / `--help` |
+| `-v`, `--verbose` | Explain each ignored command on stderr |
+| `-s`, `--size WxH` | Table size, e.g. `--size 3x3 samples/small-table.txt` (default 5x5) |
+| `-h`, `--help` | Show usage |
+
+### Typing commands
+
+One command per line; only `REPORT` prints a result (`X,Y,F`). Add `-v` to see why a command was ignored.
+
+| To finish | macOS / Linux terminal | Windows terminal | IntelliJ console |
+|---|---|---|---|
+| Type `EXIT` or `QUIT` | ✓ | ✓ | ✓ |
+| Send end of input | Ctrl-D | Ctrl-Z, then Enter | Cmd-D (macOS), Ctrl-D (Windows) |
+| Abort | Ctrl-C | Ctrl-C | Stop button |
 
 | Exit code | Meaning |
 |---|---|
@@ -35,6 +49,7 @@ Requires JDK 21+. Maven is not needed (wrapper included; use `mvnw.cmd` on Windo
 | Malformed line (`PLACE 1,2`, `MOVE 3`, `JUMP`) | Ignored; `--verbose` says why, e.g. `'UP' is not a direction (NORTH, EAST, SOUTH, WEST)` |
 | Blank lines, `#` comments (whole-line or trailing) | Skipped, e.g. `MOVE  # north edge` runs MOVE |
 | Output timing | Each REPORT prints immediately, not at end of input |
+| `EXIT` / `QUIT` | Stops reading input (CLI control, not a robot command; not in the spec) |
 
 ## Design
 
@@ -61,7 +76,7 @@ Requires JDK 21+. Maven is not needed (wrapper included; use `mvnw.cmd` on Windo
 |---|---|---|
 | Ignored commands are silently discarded | Still silent by default; `--verbose` explains each on stderr | Debuggable without changing the required output |
 | Exact command format | Case-insensitive, spaces around commas allowed | Friendlier for typed input |
-| Input is file or stdin | Both, plus `#` comments (whole-line or trailing) and an interactive hint | Self-documenting test data, better CLI UX |
+| Input is file or stdin | Both, plus `#` comments (whole-line or trailing) and a usage hint on stderr when reading stdin | Self-documenting test data; typed input doesn't look frozen when commands print nothing |
 | Table is 5x5 | 5x5 by default; `--size WxH` for any other size | Shows the rules don't depend on the hard-coded size |
 
 ## Tests

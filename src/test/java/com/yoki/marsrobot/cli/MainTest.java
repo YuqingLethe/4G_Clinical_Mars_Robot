@@ -23,14 +23,13 @@ class MainTest {
     private record Result(int exitCode, List<String> out, String err) {
     }
 
-    private static Result run(String stdin, boolean interactive, String... args) {
+    private static Result run(String stdin, String... args) {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         ByteArrayOutputStream err = new ByteArrayOutputStream();
         Main main = new Main(
                 new ByteArrayInputStream(stdin.getBytes(StandardCharsets.UTF_8)),
                 new PrintStream(out, true, StandardCharsets.UTF_8),
-                new PrintStream(err, true, StandardCharsets.UTF_8),
-                interactive);
+                new PrintStream(err, true, StandardCharsets.UTF_8));
 
         int exitCode = main.run(args);
 
@@ -38,8 +37,10 @@ class MainTest {
                 err.toString(StandardCharsets.UTF_8));
     }
 
-    private static Result run(String stdin, String... args) {
-        return run(stdin, false, args);
+    /** Stderr lines after the stdin hint. */
+    private static List<String> errAfterHint(Result result) {
+        assertTrue(result.err().startsWith(Main.STDIN_HINT), "missing stdin hint: " + result.err());
+        return result.err().substring(Main.STDIN_HINT.length()).lines().filter(line -> !line.isEmpty()).toList();
     }
 
     @Nested
@@ -57,7 +58,26 @@ class MainTest {
 
             assertEquals(Main.EXIT_OK, result.exitCode());
             assertEquals(List.of("0,1,NORTH", "0,1,EAST"), result.out());
-            assertEquals("", result.err());
+        }
+
+        @Test
+        void printsHintOnStandardErrorOnly() {
+            Result result = run("PLACE 0,0,NORTH\nREPORT\n");
+
+            assertEquals(List.of("0,0,NORTH"), result.out());
+            assertEquals(List.of(), errAfterHint(result));
+            assertTrue(Main.STDIN_HINT.contains("Only REPORT prints a result"));
+            assertTrue(Main.STDIN_HINT.contains("--verbose"));
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"EXIT", "QUIT", "exit", "  Quit  ", "EXIT  # done"})
+        void stopsReadingAtExitCommand(String exit) {
+            Result result = run("PLACE 0,0,NORTH\nREPORT\n" + exit + "\nMOVE\nREPORT\n", "--verbose");
+
+            assertEquals(Main.EXIT_OK, result.exitCode());
+            assertEquals(List.of("0,0,NORTH"), result.out());
+            assertEquals(List.of(), errAfterHint(result), "EXIT is not reported as an invalid command");
         }
 
         @Test
@@ -65,13 +85,7 @@ class MainTest {
             Result result = run("MOVE\nPLACE 0,0,SOUTH\nMOVE\nREPORT\n");
 
             assertEquals(List.of("0,0,SOUTH"), result.out());
-            assertEquals("", result.err());
-        }
-
-        @Test
-        void showsHintOnlyWhenInteractive() {
-            assertTrue(run("", true).err().contains("Enter commands"));
-            assertEquals("", run("", false).err());
+            assertEquals(List.of(), errAfterHint(result));
         }
     }
 
@@ -96,7 +110,7 @@ class MainTest {
                             "line 4: MOVE ignored: robot would fall off the table",
                             "line 5: invalid command ignored: unknown command 'JUMP' "
                                     + "(expected PLACE, MOVE, LEFT, RIGHT or REPORT)"),
-                    result.err().lines().toList());
+                    errAfterHint(result));
         }
     }
 
@@ -151,6 +165,7 @@ class MainTest {
 
             assertEquals(Main.EXIT_OK, result.exitCode());
             assertEquals(List.of("3,3,NORTH"), result.out());
+            assertEquals("", result.err(), "no stdin hint when reading a file");
         }
 
         @Test

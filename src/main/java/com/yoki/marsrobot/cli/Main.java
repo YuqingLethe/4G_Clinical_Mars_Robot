@@ -34,7 +34,7 @@ public final class Main {
             and prints the result of each REPORT to standard output.
 
             Commands: PLACE X,Y,F | MOVE | LEFT | RIGHT | REPORT   (F = NORTH, EAST, SOUTH or WEST)
-            Blank lines and anything after # are skipped.
+            Blank lines and anything after # are skipped. EXIT or QUIT stops reading input.
 
             Options:
               -v, --verbose    explain ignored commands on standard error
@@ -42,23 +42,25 @@ public final class Main {
               -h, --help       show this help
             """;
 
+    /** Printed to stderr when reading stdin, so stdout stays REPORT-only even when piped. */
+    static final String STDIN_HINT = """
+            Reading commands from standard input, one per line. Only REPORT prints a result;
+            add --verbose to see why a command is ignored. Type EXIT to finish.""";
+
     private static final Pattern SIZE = Pattern.compile("(\\d+)[xX](\\d+)");
 
     private final InputStream in;
     private final PrintStream out;
     private final PrintStream err;
-    private final boolean interactive;
 
-    Main(InputStream in, PrintStream out, PrintStream err, boolean interactive) {
+    Main(InputStream in, PrintStream out, PrintStream err) {
         this.in = in;
         this.out = out;
         this.err = err;
-        this.interactive = interactive;
     }
 
     public static void main(String[] args) {
-        boolean interactive = System.console() != null;
-        System.exit(new Main(System.in, System.out, System.err, interactive).run(args));
+        System.exit(new Main(System.in, System.out, System.err).run(args));
     }
 
     /** Runs the simulator with the given arguments and returns the process exit code. */
@@ -92,9 +94,7 @@ public final class Main {
         }
 
         if (file == null) {
-            if (interactive) {
-                err.println("Enter commands, one per line (Ctrl-D to finish). Try: PLACE 0,0,NORTH");
-            }
+            err.println(STDIN_HINT);
             return simulate(new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8)), table, verbose);
         }
 
@@ -138,6 +138,9 @@ public final class Main {
             String line;
             while ((line = reader.readLine()) != null) {
                 lineNumber++;
+                if (isExit(line)) {
+                    break;
+                }
                 Optional<Outcome> outcome = simulator.execute(line);
                 if (outcome.isPresent()) {
                     print(outcome.get(), lineNumber, verbose);
@@ -148,6 +151,15 @@ public final class Main {
             return EXIT_IO_ERROR;
         }
         return EXIT_OK;
+    }
+
+    /**
+     * EXIT and QUIT end the session the same way on every platform. They control the CLI, not the
+     * robot, so they are handled here rather than in the command parser.
+     */
+    private static boolean isExit(String line) {
+        String command = line.split("#", 2)[0].strip();
+        return command.equalsIgnoreCase("EXIT") || command.equalsIgnoreCase("QUIT");
     }
 
     private void print(Outcome outcome, int lineNumber, boolean verbose) {
