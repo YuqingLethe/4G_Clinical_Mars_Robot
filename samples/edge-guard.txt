@@ -1,0 +1,22 @@
+# A MOVE off any edge is ignored, and later commands still work.
+
+# North edge, then west edge, from the north-west corner.
+PLACE 0,4,NORTH
+MOVE
+REPORT
+LEFT
+MOVE
+REPORT
+
+# East edge, then south edge, from the south-east corner.
+PLACE 4,0,EAST
+MOVE
+REPORT
+RIGHT
+MOVE
+REPORT
+
+# Valid moves still work afterwards.
+RIGHT
+MOVE
+REPORT

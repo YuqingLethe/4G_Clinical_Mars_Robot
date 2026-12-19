@@ -1,0 +1,20 @@
+# Run on a 3x3 table: --size 3x3 (see small-table.args). Valid positions are 0..2.
+# On the default 5x5 table this file gives different output.
+
+# 3,3 is off a 3x3 table, so this PLACE is ignored.
+PLACE 3,3,NORTH
+PLACE 2,2,NORTH
+
+# North and east edges are now at 2.
+MOVE
+REPORT
+RIGHT
+MOVE
+REPORT
+
+# Down the east edge to the south edge.
+RIGHT
+MOVE
+MOVE
+MOVE
+REPORT

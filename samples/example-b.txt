@@ -1,0 +1,4 @@
+# Classic example: turning does not change the position.
+PLACE 0,0,NORTH
+LEFT
+REPORT

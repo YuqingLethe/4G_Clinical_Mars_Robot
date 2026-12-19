@@ -1,0 +1,10 @@
+# Commands are case-insensitive and tolerate extra spaces; malformed lines are ignored.
+place 0,0,north
+  PLACE 1 , 1 , East
+JUMP
+PLACE 2,2
+PLACE 2,2,UP
+PLACE1,1,NORTH
+MOVE 3
+move
+REPORT

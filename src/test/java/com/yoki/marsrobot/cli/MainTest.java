@@ -100,6 +100,43 @@ class MainTest {
     }
 
     @Nested
+    class Size {
+
+        @ParameterizedTest
+        @ValueSource(strings = {"--size", "-s"})
+        void usesCustomTableSize(String flag) {
+            Result result = run("PLACE 3,3,NORTH\nPLACE 2,2,NORTH\nMOVE\nREPORT\n", flag, "3x3");
+
+            assertEquals(Main.EXIT_OK, result.exitCode());
+            assertEquals(List.of("2,2,NORTH"), result.out());
+        }
+
+        @Test
+        void supportsNonSquareTables() {
+            Result result = run("PLACE 0,0,EAST\nMOVE\nMOVE\nREPORT\nLEFT\nMOVE\nREPORT\n", "--size", "2X1");
+
+            assertEquals(List.of("1,0,EAST", "1,0,NORTH"), result.out());
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"3", "3x", "x3", "0x3", "3x0", "3x-1", "axb", "3x3x3", "99999999999x3"})
+        void rejectsInvalidSize(String size) {
+            Result result = run("", "--size", size);
+
+            assertEquals(Main.EXIT_USAGE, result.exitCode());
+            assertTrue(result.err().contains("--size needs WIDTHxHEIGHT"));
+        }
+
+        @Test
+        void rejectsMissingSize() {
+            Result result = run("", "--size");
+
+            assertEquals(Main.EXIT_USAGE, result.exitCode());
+            assertTrue(result.err().contains("--size needs WIDTHxHEIGHT"));
+        }
+    }
+
+    @Nested
     class FileInput {
 
         @TempDir

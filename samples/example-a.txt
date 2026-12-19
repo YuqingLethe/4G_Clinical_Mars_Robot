@@ -1,0 +1,4 @@
+# Classic example: one step north from the origin.
+PLACE 0,0,NORTH
+MOVE
+REPORT

@@ -1,6 +1,7 @@
 package com.yoki.marsrobot.cli;
 
 import com.yoki.marsrobot.command.Outcome;
+import com.yoki.marsrobot.domain.Table;
 import com.yoki.marsrobot.simulation.Simulator;
 
 import java.io.BufferedReader;
@@ -13,6 +14,8 @@ import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Command-line entry point: reads commands from a file or standard input and prints each REPORT
@@ -25,7 +28,7 @@ public final class Main {
     static final int EXIT_USAGE = 2;
 
     private static final String USAGE = """
-            Usage: java -jar mars-robot.jar [--verbose] [FILE]
+            Usage: java -jar mars-robot-<version>.jar [--verbose] [--size WxH] [FILE]
 
             Reads robot commands from FILE, or from standard input if no FILE is given,
             and prints the result of each REPORT to standard output.
@@ -34,9 +37,12 @@ public final class Main {
             Blank lines and lines starting with # are skipped.
 
             Options:
-              -v, --verbose   explain ignored commands on standard error
-              -h, --help      show this help
+              -v, --verbose    explain ignored commands on standard error
+              -s, --size WxH   table width and height, e.g. 3x3 (default 5x5)
+              -h, --help       show this help
             """;
+
+    private static final Pattern SIZE = Pattern.compile("(\\d+)[xX](\\d+)");
 
     private final InputStream in;
     private final PrintStream out;
@@ -58,20 +64,27 @@ public final class Main {
     /** Runs the simulator with the given arguments and returns the process exit code. */
     int run(String... args) {
         boolean verbose = false;
+        Table table = Table.standard();
         String file = null;
 
-        for (String arg : args) {
+        for (int i = 0; i < args.length; i++) {
+            String arg = args[i];
             switch (arg) {
                 case "-h", "--help" -> {
                     out.print(USAGE);
                     return EXIT_OK;
                 }
                 case "-v", "--verbose" -> verbose = true;
+                case "-s", "--size" -> {
+                    Optional<Table> size = i + 1 < args.length ? parseSize(args[++i]) : Optional.empty();
+                    if (size.isEmpty()) {
+                        return usageError(arg + " needs WIDTHxHEIGHT with positive numbers, e.g. 3x3");
+                    }
+                    table = size.get();
+                }
                 default -> {
                     if (arg.startsWith("-") || file != null) {
-                        err.println("error: unexpected argument '" + arg + "'");
-                        err.print(USAGE);
-                        return EXIT_USAGE;
+                        return usageError("unexpected argument '" + arg + "'");
                     }
                     file = arg;
                 }
@@ -82,11 +95,11 @@ public final class Main {
             if (interactive) {
                 err.println("Enter commands, one per line (Ctrl-D to finish). Try: PLACE 0,0,NORTH");
             }
-            return simulate(new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8)), verbose);
+            return simulate(new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8)), table, verbose);
         }
 
         try (BufferedReader reader = Files.newBufferedReader(Path.of(file), StandardCharsets.UTF_8)) {
-            return simulate(reader, verbose);
+            return simulate(reader, table, verbose);
         } catch (NoSuchFileException e) {
             err.println("error: file not found: " + file);
             return EXIT_IO_ERROR;
@@ -96,8 +109,30 @@ public final class Main {
         }
     }
 
-    private int simulate(BufferedReader reader, boolean verbose) {
-        Simulator simulator = new Simulator();
+    private int usageError(String message) {
+        err.println("error: " + message);
+        err.print(USAGE);
+        return EXIT_USAGE;
+    }
+
+    /** Parses {@code WxH}, e.g. {@code 3x3}; empty if malformed or not positive. */
+    private static Optional<Table> parseSize(String value) {
+        Matcher match = SIZE.matcher(value);
+        if (!match.matches()) {
+            return Optional.empty();
+        }
+        try {
+            int width = Integer.parseInt(match.group(1));
+            int height = Integer.parseInt(match.group(2));
+            return width > 0 && height > 0 ? Optional.of(new Table(width, height)) : Optional.empty();
+        } catch (NumberFormatException e) {
+            // Too large for an int.
+            return Optional.empty();
+        }
+    }
+
+    private int simulate(BufferedReader reader, Table table, boolean verbose) {
+        Simulator simulator = new Simulator(table);
         int lineNumber = 0;
         try {
             String line;

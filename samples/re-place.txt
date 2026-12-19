@@ -1,0 +1,10 @@
+# PLACE can be issued again at any time; an off-table PLACE keeps the robot where it was.
+PLACE 1,1,NORTH
+MOVE
+REPORT
+PLACE 3,0,WEST
+REPORT
+PLACE -1,2,EAST
+REPORT
+MOVE
+REPORT

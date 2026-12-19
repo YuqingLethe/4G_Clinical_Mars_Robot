@@ -1,0 +1,6 @@
+# Without a valid PLACE the robot is never on the table, so nothing is reported.
+MOVE
+LEFT
+REPORT
+PLACE 7,7,NORTH
+REPORT

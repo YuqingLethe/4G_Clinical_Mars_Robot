@@ -1,0 +1,13 @@
+# Everything before the first valid PLACE is discarded,
+# including a PLACE that is off the table.
+MOVE
+LEFT
+RIGHT
+REPORT
+PLACE 5,5,NORTH
+MOVE
+REPORT
+PLACE 2,2,NORTH
+REPORT
+MOVE
+REPORT
