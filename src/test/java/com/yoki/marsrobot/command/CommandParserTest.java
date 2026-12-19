@@ -11,6 +11,10 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.util.Arrays;
+import java.util.Locale;
+import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -108,6 +112,35 @@ class CommandParserTest {
         void listsValidKeywordsForUnknownCommand(String line) {
             assertEquals("unknown command '" + line + "' (expected PLACE, MOVE, LEFT, RIGHT or REPORT)",
                     reasonFor(line));
+        }
+
+        /**
+         * Guards the hand-written keyword list in the "unknown command" message: every command
+         * class must be accepted by the parser and listed in the message, and nothing else may be.
+         * Keywords are derived from the sealed {@link Command} hierarchy (MoveCommand -> MOVE).
+         */
+        @Test
+        void unknownCommandMessageListsExactlyTheCommandsThatExist() {
+            Set<String> commandKeywords = concreteCommandTypes(Command.class)
+                    .map(type -> type.getSimpleName().replace("Command", "").toUpperCase(Locale.ROOT))
+                    .collect(Collectors.toSet());
+
+            String reason = reasonFor("JUMP");
+            String listed = reason.substring(reason.indexOf("(expected ") + "(expected ".length(), reason.length() - 1);
+            assertEquals(commandKeywords, Set.of(listed.split(", | or ")), "keywords in message: " + reason);
+
+            for (String keyword : commandKeywords) {
+                ParseResult result = parser.parse(keyword);
+                boolean recognised = !(result instanceof ParseResult.Invalid invalid)
+                        || !invalid.reason().startsWith("unknown command");
+                assertTrue(recognised, keyword + " has a command class but the parser does not recognise it");
+            }
+        }
+
+        private static Stream<Class<?>> concreteCommandTypes(Class<?> type) {
+            return type.isSealed()
+                    ? Arrays.stream(type.getPermittedSubclasses()).flatMap(Other::concreteCommandTypes)
+                    : Stream.of(type);
         }
 
         @Test
