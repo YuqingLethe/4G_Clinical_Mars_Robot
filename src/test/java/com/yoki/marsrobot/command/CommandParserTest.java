@@ -11,15 +11,20 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 
-import java.util.Optional;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 class CommandParserTest {
 
     private final CommandParser parser = new CommandParser();
+
+    private String reasonFor(String line) {
+        return assertInstanceOf(ParseResult.Invalid.class, parser.parse(line)).reason();
+    }
 
     @Nested
     class Place {
@@ -32,30 +37,30 @@ class CommandParserTest {
                 "'PLACE\t4,0,WEST'        | 4 | 0 | WEST",
         })
         void parsesValidPlacement(String line, int x, int y, Direction facing) {
-            assertEquals(Optional.of(new PlaceCommand(new Position(x, y), facing)), parser.parse(line));
+            assertEquals(new ParseResult.Parsed(new PlaceCommand(new Position(x, y), facing)), parser.parse(line));
         }
 
         @Test
         void parsesOffTableCoordinatesAndLeavesBoundsCheckToExecution() {
-            assertEquals(Optional.of(new PlaceCommand(new Position(-1, 7), Direction.NORTH)),
+            assertEquals(new ParseResult.Parsed(new PlaceCommand(new Position(-1, 7), Direction.NORTH)),
                     parser.parse("PLACE -1,7,NORTH"));
         }
 
         @ParameterizedTest
-        @ValueSource(strings = {
-                "PLACE",
-                "PLACE 1,2",
-                "PLACE 1,2,NORTH,3",
-                "PLACE 1,,NORTH",
-                "PLACE a,2,NORTH",
-                "PLACE 1.5,2,NORTH",
-                "PLACE 1,2,UP",
-                "PLACE 1 2 NORTH",
-                "PLACE1,2,NORTH",
-                "PLACE 99999999999,0,NORTH",
+        @CsvSource(delimiter = '|', value = {
+                "PLACE                     | PLACE expects X,Y,F",
+                "PLACE 1,2                 | PLACE expects X,Y,F",
+                "PLACE 1,2,NORTH,3         | PLACE expects X,Y,F",
+                "PLACE 1 2 NORTH           | PLACE expects X,Y,F",
+                "PLACE 1,,NORTH            | PLACE needs whole-number coordinates, got '1',''",
+                "PLACE a,2,NORTH           | PLACE needs whole-number coordinates, got 'a','2'",
+                "PLACE 1.5,2,NORTH         | PLACE needs whole-number coordinates",
+                "PLACE 99999999999,0,NORTH | PLACE coordinates are out of range",
+                "PLACE 1,2,UP              | 'UP' is not a direction (NORTH, EAST, SOUTH, WEST)",
+                "PLACE1,2,NORTH            | unknown command 'PLACE1,2,NORTH'",
         })
-        void rejectsMalformedPlacement(String line) {
-            assertEquals(Optional.empty(), parser.parse(line));
+        void explainsMalformedPlacement(String line, String expectedReason) {
+            assertTrue(reasonFor(line).startsWith(expectedReason), () -> "reason was: " + reasonFor(line));
         }
     }
 
@@ -74,13 +79,17 @@ class CommandParserTest {
         @ParameterizedTest
         @MethodSource("keywordLines")
         void parsesKeywordCaseInsensitively(String line, Command expected) {
-            assertEquals(Optional.of(expected), parser.parse(line));
+            assertEquals(new ParseResult.Parsed(expected), parser.parse(line));
         }
 
         @ParameterizedTest
-        @ValueSource(strings = {"MOVE 2", "LEFT LEFT", "REPORT now", "MOVEX"})
-        void rejectsKeywordWithExtraText(String line) {
-            assertEquals(Optional.empty(), parser.parse(line));
+        @CsvSource(delimiter = '|', value = {
+                "MOVE 2     | MOVE takes no arguments",
+                "left LEFT  | LEFT takes no arguments",
+                "REPORT now | REPORT takes no arguments",
+        })
+        void explainsKeywordWithExtraText(String line, String expectedReason) {
+            assertEquals(expectedReason, reasonFor(line));
         }
     }
 
@@ -89,9 +98,24 @@ class CommandParserTest {
 
         @ParameterizedTest
         @NullAndEmptySource
-        @ValueSource(strings = {"   ", "JUMP", "# comment", "NORTH"})
-        void returnsEmptyForAnythingElse(String line) {
-            assertEquals(Optional.empty(), parser.parse(line));
+        @ValueSource(strings = {"   ", "\t"})
+        void reportsEmptyLine(String line) {
+            assertEquals("empty line", reasonFor(line));
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"JUMP", "NORTH", "MOVEX"})
+        void listsValidKeywordsForUnknownCommand(String line) {
+            assertEquals("unknown command '" + line + "' (expected PLACE, MOVE, LEFT, RIGHT or REPORT)",
+                    reasonFor(line));
+        }
+
+        @Test
+        void shortensHugeInputInReason() {
+            String reason = reasonFor("X".repeat(500));
+
+            assertTrue(reason.contains("'" + "X".repeat(19) + "…'"), reason);
+            assertTrue(reason.length() < 100, reason);
         }
     }
 }

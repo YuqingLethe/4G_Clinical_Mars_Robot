@@ -51,7 +51,24 @@ class SimulatorTest {
         void ignoresInvalidLineWithReason() {
             Outcome outcome = simulator.execute("JUMP").orElseThrow();
 
-            assertEquals(new Outcome.Ignored("invalid command ignored: 'JUMP'"), outcome);
+            assertEquals(new Outcome.Ignored("invalid command ignored: unknown command 'JUMP' "
+                    + "(expected PLACE, MOVE, LEFT, RIGHT or REPORT)"), outcome);
+        }
+
+        @Test
+        void runsCommandFollowedByTrailingComment() {
+            simulator.execute("PLACE 1,2,EAST   # start here");
+            simulator.execute("MOVE#no space needed");
+
+            assertEquals(Optional.of(new Robot(new Position(2, 2), Direction.EAST)), simulator.robot());
+        }
+
+        @Test
+        void excludesTrailingCommentFromInvalidReason() {
+            Outcome outcome = simulator.execute("PLACE 1,2,UP  # bad direction").orElseThrow();
+
+            assertEquals(new Outcome.Ignored("invalid command ignored: "
+                    + "'UP' is not a direction (NORTH, EAST, SOUTH, WEST)"), outcome);
         }
 
         @Test

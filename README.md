@@ -32,8 +32,8 @@ Requires JDK 21+. Maven is not needed (wrapper included; use `mvnw.cmd` on Windo
 | Repeated PLACE | Allowed; replaces the robot |
 | REPORT output | `X,Y,F` on stdout, e.g. `3,3,NORTH` |
 | Letter case, extra whitespace | Accepted: `place 1 , 2 , north` |
-| Malformed line (`PLACE 1,2`, `MOVE 3`, `JUMP`) | Ignored |
-| Blank lines, lines starting with `#` | Skipped (lets sample files carry comments) |
+| Malformed line (`PLACE 1,2`, `MOVE 3`, `JUMP`) | Ignored; `--verbose` says why, e.g. `'UP' is not a direction (NORTH, EAST, SOUTH, WEST)` |
+| Blank lines, `#` comments (whole-line or trailing) | Skipped, e.g. `MOVE  # north edge` runs MOVE |
 | Output timing | Each REPORT prints immediately, not at end of input |
 
 ## Design
@@ -41,7 +41,7 @@ Requires JDK 21+. Maven is not needed (wrapper included; use `mvnw.cmd` on Windo
 | Package | Contents | Notes |
 |---|---|---|
 | `domain` | `Direction`, `Position`, `Table`, `Robot` | Immutable records/enum; no I/O |
-| `command` | `Command` + 5 implementations, `Outcome`, `CommandParser` | Commands return an `Outcome` (`Updated` / `Reported` / `Ignored(reason)`) instead of printing |
+| `command` | `Command` + 5 implementations, `Outcome`, `CommandParser`, `ParseResult` | Commands return an `Outcome` (`Updated` / `Reported` / `Ignored(reason)`) instead of printing |
 | `simulation` | `Simulator` | Holds the current robot; executes one line at a time |
 | `cli` | `Main` | Argument handling and I/O only |
 
@@ -50,8 +50,8 @@ Requires JDK 21+. Maven is not needed (wrapper included; use `mvnw.cmd` on Windo
 | Robot is immutable; "not placed" is `Optional.empty()` | No null checks or `placed` flag; invalid states can't exist |
 | Fall check lives in `MoveCommand`, PLACE check in `PlaceCommand` | Each rule is in exactly one place |
 | "Ignore until placed" lives in `RobotCommand` | Shared by MOVE/LEFT/RIGHT/REPORT; not repeated |
-| `sealed` interfaces for `Command` and `Outcome` | Compiler checks every case is handled |
-| Parser never throws; returns `Optional<Command>` | Bad input can't crash the run |
+| `sealed` interfaces for `Command`, `Outcome` and `ParseResult` | Compiler checks every case is handled |
+| Parser never throws; returns `Parsed(command)` or `Invalid(reason)` | Bad input can't crash the run, and the user learns why |
 | Table size is a constructor argument (default 5x5), exposed as `--size` | Other sizes or obstacles later only touch `Table` |
 | No framework | Spec needs none; keeps the core reusable from a web layer |
 
@@ -61,7 +61,7 @@ Requires JDK 21+. Maven is not needed (wrapper included; use `mvnw.cmd` on Windo
 |---|---|---|
 | Ignored commands are silently discarded | Still silent by default; `--verbose` explains each on stderr | Debuggable without changing the required output |
 | Exact command format | Case-insensitive, spaces around commas allowed | Friendlier for typed input |
-| Input is file or stdin | Both, plus `#` comments and an interactive hint | Self-documenting test data, better CLI UX |
+| Input is file or stdin | Both, plus `#` comments (whole-line or trailing) and an interactive hint | Self-documenting test data, better CLI UX |
 | Table is 5x5 | 5x5 by default; `--size WxH` for any other size | Shows the rules don't depend on the hard-coded size |
 
 ## Tests

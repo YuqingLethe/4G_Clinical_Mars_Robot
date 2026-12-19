@@ -94,7 +94,8 @@ class MainTest {
             assertEquals(List.of(
                             "line 1: MOVE ignored: robot is not on the table yet",
                             "line 4: MOVE ignored: robot would fall off the table",
-                            "line 5: invalid command ignored: 'JUMP'"),
+                            "line 5: invalid command ignored: unknown command 'JUMP' "
+                                    + "(expected PLACE, MOVE, LEFT, RIGHT or REPORT)"),
                     result.err().lines().toList());
         }
     }

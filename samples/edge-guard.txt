@@ -2,18 +2,18 @@
 
 # North edge, then west edge, from the north-west corner.
 PLACE 0,4,NORTH
-MOVE
+MOVE                         # ignored: north edge
 REPORT
 LEFT
-MOVE
+MOVE                         # ignored: west edge
 REPORT
 
 # East edge, then south edge, from the south-east corner.
 PLACE 4,0,EAST
-MOVE
+MOVE                         # ignored: east edge
 REPORT
 RIGHT
-MOVE
+MOVE                         # ignored: south edge
 REPORT
 
 # Valid moves still work afterwards.

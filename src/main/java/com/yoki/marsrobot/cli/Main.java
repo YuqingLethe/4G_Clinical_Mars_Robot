@@ -34,7 +34,7 @@ public final class Main {
             and prints the result of each REPORT to standard output.
 
             Commands: PLACE X,Y,F | MOVE | LEFT | RIGHT | REPORT   (F = NORTH, EAST, SOUTH or WEST)
-            Blank lines and lines starting with # are skipped.
+            Blank lines and anything after # are skipped.
 
             Options:
               -v, --verbose    explain ignored commands on standard error

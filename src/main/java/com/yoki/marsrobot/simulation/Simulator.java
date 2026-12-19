@@ -2,6 +2,7 @@ package com.yoki.marsrobot.simulation;
 
 import com.yoki.marsrobot.command.CommandParser;
 import com.yoki.marsrobot.command.Outcome;
+import com.yoki.marsrobot.command.ParseResult;
 import com.yoki.marsrobot.domain.Robot;
 import com.yoki.marsrobot.domain.Table;
 
@@ -38,15 +39,19 @@ public class Simulator {
     /**
      * Executes one line of input.
      *
-     * @return the outcome, or empty for blank lines and {@code #} comments, which are not commands
+     * Anything after {@code #} is a comment, so {@code MOVE  # north edge} runs MOVE.
+     *
+     * @return the outcome, or empty if the line is blank or only a comment
      */
     public Optional<Outcome> execute(String line) {
-        if (line == null || line.isBlank() || line.strip().startsWith("#")) {
+        String text = withoutComment(line);
+        if (text.isEmpty()) {
             return Optional.empty();
         }
-        Outcome outcome = parser.parse(line)
-                .map(command -> command.execute(robot(), table))
-                .orElseGet(() -> new Outcome.Ignored("invalid command ignored: '" + line.strip() + "'"));
+        Outcome outcome = switch (parser.parse(text)) {
+            case ParseResult.Parsed parsed -> parsed.command().execute(robot(), table);
+            case ParseResult.Invalid invalid -> new Outcome.Ignored("invalid command ignored: " + invalid.reason());
+        };
 
         if (outcome instanceof Outcome.Updated updated) {
             robot = updated.robot();
@@ -65,6 +70,14 @@ public class Simulator {
             });
         }
         return reports;
+    }
+
+    private static String withoutComment(String line) {
+        if (line == null) {
+            return "";
+        }
+        int hash = line.indexOf('#');
+        return (hash >= 0 ? line.substring(0, hash) : line).strip();
     }
 
     /** The robot currently on the table, or empty if no valid PLACE has happened yet. */

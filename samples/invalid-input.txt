@@ -1,10 +1,11 @@
 # Commands are case-insensitive and tolerate extra spaces; malformed lines are ignored.
-place 0,0,north
-  PLACE 1 , 1 , East
-JUMP
-PLACE 2,2
-PLACE 2,2,UP
-PLACE1,1,NORTH
-MOVE 3
+# Run with --verbose to see why each line is ignored.
+place 0,0,north              # lowercase is fine
+  PLACE 1 , 1 , East         # spaces around commas are fine
+JUMP                         # unknown command
+PLACE 2,2                    # missing facing
+PLACE 2,2,UP                 # unknown direction
+PLACE1,1,NORTH               # no space after PLACE
+MOVE 3                       # MOVE takes no arguments
 move
 REPORT
