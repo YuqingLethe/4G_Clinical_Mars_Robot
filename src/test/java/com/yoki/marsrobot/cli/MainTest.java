@@ -1,0 +1,174 @@
+package com.yoki.marsrobot.cli;
+
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class MainTest {
+
+    private record Result(int exitCode, List<String> out, String err) {
+    }
+
+    private static Result run(String stdin, boolean interactive, String... args) {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        ByteArrayOutputStream err = new ByteArrayOutputStream();
+        Main main = new Main(
+                new ByteArrayInputStream(stdin.getBytes(StandardCharsets.UTF_8)),
+                new PrintStream(out, true, StandardCharsets.UTF_8),
+                new PrintStream(err, true, StandardCharsets.UTF_8),
+                interactive);
+
+        int exitCode = main.run(args);
+
+        return new Result(exitCode, out.toString(StandardCharsets.UTF_8).lines().toList(),
+                err.toString(StandardCharsets.UTF_8));
+    }
+
+    private static Result run(String stdin, String... args) {
+        return run(stdin, false, args);
+    }
+
+    @Nested
+    class StandardInput {
+
+        @Test
+        void printsEachReport() {
+            Result result = run("""
+                    PLACE 0,0,NORTH
+                    MOVE
+                    REPORT
+                    RIGHT
+                    REPORT
+                    """);
+
+            assertEquals(Main.EXIT_OK, result.exitCode());
+            assertEquals(List.of("0,1,NORTH", "0,1,EAST"), result.out());
+            assertEquals("", result.err());
+        }
+
+        @Test
+        void staysQuietAboutIgnoredCommandsByDefault() {
+            Result result = run("MOVE\nPLACE 0,0,SOUTH\nMOVE\nREPORT\n");
+
+            assertEquals(List.of("0,0,SOUTH"), result.out());
+            assertEquals("", result.err());
+        }
+
+        @Test
+        void showsHintOnlyWhenInteractive() {
+            assertTrue(run("", true).err().contains("Enter commands"));
+            assertEquals("", run("", false).err());
+        }
+    }
+
+    @Nested
+    class Verbose {
+
+        @ParameterizedTest
+        @ValueSource(strings = {"--verbose", "-v"})
+        void explainsIgnoredCommandsWithLineNumbersOnStandardError(String flag) {
+            Result result = run("""
+                    MOVE
+                    # comment is not reported
+                    PLACE 0,0,SOUTH
+                    MOVE
+                    JUMP
+                    REPORT
+                    """, flag);
+
+            assertEquals(List.of("0,0,SOUTH"), result.out());
+            assertEquals(List.of(
+                            "line 1: MOVE ignored: robot is not on the table yet",
+                            "line 4: MOVE ignored: robot would fall off the table",
+                            "line 5: invalid command ignored: 'JUMP'"),
+                    result.err().lines().toList());
+        }
+    }
+
+    @Nested
+    class FileInput {
+
+        @TempDir
+        Path dir;
+
+        @Test
+        void readsCommandsFromFile() throws IOException {
+            Path input = Files.writeString(dir.resolve("input.txt"), "PLACE 1,2,EAST\nMOVE\nMOVE\nLEFT\nMOVE\nREPORT\n");
+
+            Result result = run("ignored stdin", input.toString());
+
+            assertEquals(Main.EXIT_OK, result.exitCode());
+            assertEquals(List.of("3,3,NORTH"), result.out());
+        }
+
+        @Test
+        void acceptsVerboseFlagAfterFile() throws IOException {
+            Path input = Files.writeString(dir.resolve("input.txt"), "REPORT\n");
+
+            Result result = run("", input.toString(), "--verbose");
+
+            assertEquals(Main.EXIT_OK, result.exitCode());
+            assertTrue(result.err().contains("line 1: REPORT ignored"));
+        }
+
+        @Test
+        void failsWhenFileDoesNotExist() {
+            Result result = run("", dir.resolve("missing.txt").toString());
+
+            assertEquals(Main.EXIT_IO_ERROR, result.exitCode());
+            assertTrue(result.err().contains("file not found"));
+        }
+
+        @Test
+        void failsWhenPathIsADirectory() {
+            Result result = run("", dir.toString());
+
+            assertEquals(Main.EXIT_IO_ERROR, result.exitCode());
+            assertTrue(result.err().startsWith("error:"));
+        }
+    }
+
+    @Nested
+    class Arguments {
+
+        @ParameterizedTest
+        @ValueSource(strings = {"--help", "-h"})
+        void printsUsageAndSucceeds(String flag) {
+            Result result = run("", flag);
+
+            assertEquals(Main.EXIT_OK, result.exitCode());
+            assertTrue(result.out().get(0).startsWith("Usage:"));
+        }
+
+        @Test
+        void rejectsUnknownOption() {
+            Result result = run("", "--fast");
+
+            assertEquals(Main.EXIT_USAGE, result.exitCode());
+            assertTrue(result.err().contains("unexpected argument '--fast'"));
+            assertTrue(result.err().contains("Usage:"));
+        }
+
+        @Test
+        void rejectsMoreThanOneFile() {
+            Result result = run("", "a.txt", "b.txt");
+
+            assertEquals(Main.EXIT_USAGE, result.exitCode());
+            assertTrue(result.err().contains("unexpected argument 'b.txt'"));
+        }
+    }
+}
