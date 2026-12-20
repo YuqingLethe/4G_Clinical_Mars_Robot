@@ -4,14 +4,14 @@ Toy robot on a 5x5 table, driven by `PLACE X,Y,F`, `MOVE`, `LEFT`, `RIGHT` and `
 
 ## Quick start
 
-Requires JDK 21+. Maven is not needed (wrapper included). To skip building, download `mars-robot-1.0.0.jar` from [Releases](https://github.com/YuqingLethe/4G_Clinical_Mars_Robot/releases) and drop `target/` from the commands below.
+Requires JDK 21+. Maven is not needed (wrapper included). To skip building, download `mars-robot-1.1.0.jar` (CLI) or `mars-robot-1.1.0-web.jar` (web UI) from [Releases](https://github.com/YuqingLethe/4G_Clinical_Mars_Robot/releases) and drop `target/` from the commands below.
 
 | Task | macOS / Linux | Windows (PowerShell) |
 |---|---|---|
 | Build + run all tests | `./mvnw clean verify` | `.\mvnw.cmd clean verify` |
-| Run a file | `java -jar target/mars-robot-1.0.0.jar samples/example-c.txt` | `java -jar target\mars-robot-1.0.0.jar samples\example-c.txt` |
-| Pipe stdin | `printf 'PLACE 0,0,NORTH\nMOVE\nREPORT\n' \| java -jar target/mars-robot-1.0.0.jar` | `"PLACE 0,0,NORTH","MOVE","REPORT" \| java -jar target\mars-robot-1.0.0.jar` |
-| Type commands | `java -jar target/mars-robot-1.0.0.jar` | `java -jar target\mars-robot-1.0.0.jar` |
+| Run a file | `java -jar target/mars-robot-1.1.0.jar samples/example-c.txt` | `java -jar target\mars-robot-1.1.0.jar samples\example-c.txt` |
+| Pipe stdin | `printf 'PLACE 0,0,NORTH\nMOVE\nREPORT\n' \| java -jar target/mars-robot-1.1.0.jar` | `"PLACE 0,0,NORTH","MOVE","REPORT" \| java -jar target\mars-robot-1.1.0.jar` |
+| Type commands | `java -jar target/mars-robot-1.1.0.jar` | `java -jar target\mars-robot-1.1.0.jar` |
 | From an IDE | Run `com.yoki.marsrobot.cli.Main` (add `-v` as a program argument) | same |
 
 | Option | Effect |
@@ -38,11 +38,11 @@ One command per line; only `REPORT` prints a result (`X,Y,F`). Add `-v` to see w
 
 ## Web UI
 
-`./mvnw clean verify` also builds `target/mars-robot-1.0.0-web.jar` (Spring Boot, self-contained).
+`./mvnw clean verify` also builds `target/mars-robot-1.1.0-web.jar` (Spring Boot, self-contained).
 
 | Task | Command |
 |---|---|
-| Start | `java -jar target/mars-robot-1.0.0-web.jar`, then open http://localhost:8080 |
+| Start | `java -jar target/mars-robot-1.1.0-web.jar`, then open http://localhost:8080 |
 | Start on another port | add `--server.port=9090` |
 | Start from source | `./mvnw spring-boot:run` (Windows: `.\mvnw.cmd spring-boot:run`) |
 | Stop | Ctrl-C |
