@@ -1,6 +1,6 @@
 # Mars Robot Simulator
 
-Toy robot on a 5x5 table, driven by `PLACE X,Y,F`, `MOVE`, `LEFT`, `RIGHT` and `REPORT`. A Java 21 CLI with no framework dependencies.
+Toy robot on a 5x5 table, driven by `PLACE X,Y,F`, `MOVE`, `LEFT`, `RIGHT` and `REPORT`. A Java 21 CLI plus an interactive web UI; the simulation core has no framework dependencies.
 
 ## Quick start
 
@@ -36,6 +36,56 @@ One command per line; only `REPORT` prints a result (`X,Y,F`). Add `-v` to see w
 | 1 | File missing or unreadable |
 | 2 | Invalid arguments |
 
+## Web UI
+
+`./mvnw clean verify` also builds `target/mars-robot-1.0.0-web.jar` (Spring Boot, self-contained).
+
+| Task | Command |
+|---|---|
+| Start | `java -jar target/mars-robot-1.0.0-web.jar`, then open http://localhost:8080 |
+| Start on another port | add `--server.port=9090` |
+| Start from source | `./mvnw spring-boot:run` (Windows: `.\mvnw.cmd spring-boot:run`) |
+| Stop | Ctrl-C |
+
+One robot, three equal ways to control it; the table and the log show the result of all three.
+
+| Part | Role | Clear button clears |
+|---|---|---|
+| **Table** | Output: robot position, pulse on success, shake when ignored | The robot (log keeps a `— table cleared —` marker) |
+| **Log** | Output: every command tagged `click` / `command` / `script`, with its result or the reason it was ignored | Log entries only |
+| ① **Click & drive** | Click a tile to `PLACE` (with the chosen facing); buttons or keys `↑` `←` `→` `R` | — |
+| ② **Command** | Type any single command, e.g. `PLACE 1,2,NORTH` | — (empties itself after Send) |
+| ③ **Script** | Several commands sent one step at a time (paste a file from `samples/`); ① and ② are locked while it runs. **Example** puts the example script back | Script text only |
+
+### API
+
+Each request runs **one** command. The robot is kept per browser session (`HttpSession` cookie); no database.
+
+| Endpoint | Body | Returns |
+|---|---|---|
+| `GET /api/simulation` | none | Current state |
+| `POST /api/simulation/commands` | `{"command": "MOVE"}` | New state + outcome of this command |
+| `POST /api/simulation/reset` | none | Empty table |
+
+```json
+{"table": {"width": 5, "height": 5},
+ "robot": {"x": 0, "y": 4, "facing": "NORTH"},
+ "outcome": {"type": "IGNORED", "message": "MOVE ignored: robot would fall off the table"}}
+```
+
+| Field | Values |
+|---|---|
+| `robot` | `null` until the first valid PLACE |
+| `outcome.type` | `UPDATED`, `REPORTED` (`message` is `X,Y,F`), `IGNORED` (`message` is the reason), `SKIPPED` (blank or comment) |
+| Errors | `400` with `{"error": "..."}` for a blank, missing or multi-line command; ignored commands are still `200` |
+
+Try it with curl (`-c`/`-b` keep the session cookie):
+
+```bash
+curl -c s.txt -b s.txt -H 'Content-Type: application/json' -d '{"command":"PLACE 0,0,NORTH"}' localhost:8080/api/simulation/commands
+curl -c s.txt -b s.txt -H 'Content-Type: application/json' -d '{"command":"REPORT"}' localhost:8080/api/simulation/commands
+```
+
 ## Rules and assumptions
 
 | Situation | Behaviour |
@@ -59,6 +109,7 @@ One command per line; only `REPORT` prints a result (`X,Y,F`). Add `-v` to see w
 | `command` | `Command` + 5 implementations, `Outcome`, `CommandParser`, `ParseResult` | Commands return an `Outcome` (`Updated` / `Reported` / `Ignored(reason)`) instead of printing |
 | `simulation` | `Simulator` | Holds the current robot; executes one line at a time |
 | `cli` | `Main` | Argument handling and I/O only |
+| `web` | `SimulationController`, `dto/` records, static `index.html` / `app.js` / `style.css` | Maps HTTP to `Simulator`; the only package that uses Spring |
 
 | Decision | Why |
 |---|---|
@@ -68,7 +119,11 @@ One command per line; only `REPORT` prints a result (`X,Y,F`). Add `-v` to see w
 | `sealed` interfaces for `Command`, `Outcome` and `ParseResult` | Compiler checks every case is handled |
 | Parser never throws; returns `Parsed(command)` or `Invalid(reason)` | Bad input can't crash the run, and the user learns why |
 | Table size is a constructor argument (default 5x5), exposed as `--size` | Other sizes or obstacles later only touch `Table` |
-| No framework | Spec needs none; keeps the core reusable from a web layer |
+| No framework in the core | The web layer was added without changing any rule; only a `table()` getter was added |
+| Web state in `HttpSession`, one `Simulator` per session | Step-by-step API without a database; sessions are isolated; access is synchronized per simulator |
+| JSON uses DTO records, not domain objects | The API contract can't change by accident when the domain changes |
+| Two jars from one build | CLI jar stays small (~40 KB) and framework-free at runtime; web jar is self-contained |
+| UI is plain HTML/JS, no build step | Light; user input is rendered with `textContent`, never as HTML |
 
 ## Rules I challenged (slightly)
 
@@ -88,8 +143,9 @@ One command per line; only `REPORT` prints a result (`X,Y,F`). Add `-v` to see w
 | `simulation` | Classic examples, re-PLACE, ignored-before-PLACE, perimeter walk, custom table |
 | `cli` | stdin, file, `--verbose`, `--size`, help, bad arguments, missing file |
 | `samples/` | Every `*.txt` is run through the CLI and compared with its `*.expected` file |
+| `web` | Each endpoint with MockMvc (state across requests, isolated sessions, ignored commands, 400s); a real-server test for the page and session cookie |
 
-Tests are grouped with `@Nested` by method under test.
+Tests are grouped with `@Nested` by method or endpoint under test.
 
 | To add a sample | File |
 |---|---|
@@ -101,8 +157,9 @@ Tests are grouped with `@Nested` by method under test.
 
 | Extension | Change needed |
 |---|---|
-| REST API | New `web` package (Spring Boot controller + DTOs) calling `Simulator`; core unchanged |
-| Angular / React UI | Calls the REST API and draws the grid |
+| Angular / React UI | Replace the static page; the JSON API stays the same |
+| State in a database or Redis | Replace the `HttpSession` lookup in `SimulationController` |
+| Table size in the web UI | Accept a size on reset; `Simulator` already supports it |
 | Obstacles | Extend `Table.contains` |
 | Multiple robots | One `Simulator` per robot, or a robot id on commands |
 

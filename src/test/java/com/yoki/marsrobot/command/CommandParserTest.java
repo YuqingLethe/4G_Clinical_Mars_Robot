@@ -50,8 +50,9 @@ class CommandParserTest {
                     parser.parse("PLACE -1,7,NORTH"));
         }
 
+        // Reasons contain single quotes, so use " as the CSV quote character.
         @ParameterizedTest
-        @CsvSource(delimiter = '|', value = {
+        @CsvSource(delimiter = '|', quoteCharacter = '"', value = {
                 "PLACE                     | PLACE expects X,Y,F",
                 "PLACE 1,2                 | PLACE expects X,Y,F",
                 "PLACE 1,2,NORTH,3         | PLACE expects X,Y,F",
