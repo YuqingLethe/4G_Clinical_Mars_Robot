@@ -1,0 +1,205 @@
+"use strict";
+
+// Talks to the step-by-step API: every user action sends exactly one command, and the server
+// (one robot per browser session) answers with the new state and what happened.
+
+const API = "/api/simulation";
+const STEP_DELAY_MS = 500;
+const MAX_LOG_ENTRIES = 200;
+const ARROWS = { NORTH: "▲", EAST: "▶", SOUTH: "▼", WEST: "◀" };
+const KEY_COMMANDS = { ArrowUp: "MOVE", ArrowLeft: "LEFT", ArrowRight: "RIGHT", r: "REPORT", R: "REPORT" };
+
+const board = document.getElementById("board");
+const status = document.getElementById("status");
+const log = document.getElementById("log");
+const commandForm = document.getElementById("command-form");
+const commandInput = document.getElementById("command-input");
+const scriptForm = document.getElementById("script-form");
+const scriptInput = document.getElementById("script-input");
+const runScriptButton = document.getElementById("run-script");
+const stopScriptButton = document.getElementById("stop-script");
+
+let boardSize = null;
+let scriptRunning = false;
+// Requests run one after another, so fast clicks are applied in the order they were made.
+let queue = Promise.resolve();
+
+function enqueue(task) {
+    queue = queue.then(task);
+    return queue;
+}
+
+async function request(path, body) {
+    const options = body === undefined
+        ? { method: "GET" }
+        : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+    const response = await fetch(API + path, options);
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+        throw new Error(data.error || `HTTP ${response.status}`);
+    }
+    return data;
+}
+
+function sendCommand(command) {
+    return enqueue(async () => {
+        try {
+            const state = await request("/commands", { command });
+            render(state);
+            addLog(command, state.outcome);
+        } catch (error) {
+            addLog(command, { type: "ERROR", message: error.message });
+        }
+    });
+}
+
+// ---- rendering ---------------------------------------------------------------------------
+
+function buildBoard(width, height) {
+    board.replaceChildren();
+    board.style.setProperty("--columns", width);
+    // Top row is the north edge, so y counts down while x counts up.
+    for (let y = height - 1; y >= 0; y--) {
+        for (let x = 0; x < width; x++) {
+            const cell = document.createElement("button");
+            cell.type = "button";
+            cell.className = (x + y) % 2 === 0 ? "cell alt" : "cell";
+            cell.dataset.x = x;
+            cell.dataset.y = y;
+            cell.title = `PLACE ${x},${y}`;
+            cell.setAttribute("aria-label", `Tile ${x},${y}`);
+
+            const robot = document.createElement("span");
+            robot.className = "robot";
+            const coordinate = document.createElement("span");
+            coordinate.className = "coordinate";
+            coordinate.textContent = `${x},${y}`;
+
+            cell.append(robot, coordinate);
+            board.append(cell);
+        }
+    }
+    boardSize = `${width}x${height}`;
+}
+
+function render(state) {
+    const { width, height } = state.table;
+    if (boardSize !== `${width}x${height}`) {
+        buildBoard(width, height);
+    }
+    for (const cell of board.children) {
+        const here = state.robot && Number(cell.dataset.x) === state.robot.x && Number(cell.dataset.y) === state.robot.y;
+        cell.classList.toggle("occupied", Boolean(here));
+        cell.querySelector(".robot").textContent = here ? ARROWS[state.robot.facing] : "";
+    }
+    status.textContent = state.robot
+        ? `Robot at ${state.robot.x},${state.robot.y} facing ${state.robot.facing}`
+        : "Robot is not on the table yet: click a tile to PLACE it";
+}
+
+function describe(outcome) {
+    switch (outcome.type) {
+        case "UPDATED": return "✓";
+        case "REPORTED": return `Output: ${outcome.message}`;
+        case "IGNORED": return outcome.message;
+        case "SKIPPED": return "skipped (blank or comment)";
+        default: return `error: ${outcome.message}`;
+    }
+}
+
+function addLog(command, outcome) {
+    const item = document.createElement("li");
+    item.className = `log-${outcome.type.toLowerCase()}`;
+    const source = document.createElement("code");
+    source.textContent = command;
+    const result = document.createElement("span");
+    result.className = "result";
+    result.textContent = describe(outcome);
+    item.append(source, result);
+    log.prepend(item);
+    while (log.children.length > MAX_LOG_ENTRIES) {
+        log.lastElementChild.remove();
+    }
+}
+
+// ---- user input --------------------------------------------------------------------------
+
+function selectedFacing() {
+    return document.querySelector("input[name=facing]:checked").value;
+}
+
+board.addEventListener("click", (event) => {
+    const cell = event.target.closest(".cell");
+    if (cell) {
+        sendCommand(`PLACE ${cell.dataset.x},${cell.dataset.y},${selectedFacing()}`);
+    }
+});
+
+document.querySelectorAll("[data-command]").forEach((button) => {
+    button.addEventListener("click", () => sendCommand(button.dataset.command));
+});
+
+document.addEventListener("keydown", (event) => {
+    const typing = event.target.closest("input[type=text], input:not([type]), textarea");
+    if (typing || event.ctrlKey || event.metaKey || event.altKey) {
+        return;
+    }
+    const command = KEY_COMMANDS[event.key];
+    if (command) {
+        event.preventDefault();
+        sendCommand(command);
+    }
+});
+
+commandForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const command = commandInput.value.trim();
+    if (command) {
+        sendCommand(command);
+        commandInput.value = "";
+    }
+});
+
+function setScriptRunning(running) {
+    scriptRunning = running;
+    runScriptButton.disabled = running;
+    stopScriptButton.disabled = !running;
+}
+
+scriptForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const lines = scriptInput.value.split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter((line) => line && !line.startsWith("#"));
+    setScriptRunning(true);
+    for (const line of lines) {
+        if (!scriptRunning) {
+            break;
+        }
+        await sendCommand(line);
+        await new Promise((resolve) => setTimeout(resolve, STEP_DELAY_MS));
+    }
+    setScriptRunning(false);
+});
+
+stopScriptButton.addEventListener("click", () => setScriptRunning(false));
+
+document.getElementById("reset").addEventListener("click", () => {
+    setScriptRunning(false);
+    enqueue(async () => {
+        try {
+            render(await request("/reset", {}));
+            log.replaceChildren();
+        } catch (error) {
+            addLog("RESET", { type: "ERROR", message: error.message });
+        }
+    });
+});
+
+enqueue(async () => {
+    try {
+        render(await request(""));
+    } catch (error) {
+        status.textContent = `Cannot reach the server: ${error.message}`;
+    }
+});

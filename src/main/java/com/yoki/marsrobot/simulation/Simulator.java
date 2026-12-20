@@ -84,4 +84,8 @@ public class Simulator {
     public Optional<Robot> robot() {
         return Optional.ofNullable(robot);
     }
+
+    public Table table() {
+        return table;
+    }
 }

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Mars Robot Simulator</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+    <h1>Mars Robot Simulator</h1>
+    <p class="subtitle">Click a tile to PLACE the robot, then drive it with the buttons or the arrow keys.</p>
+</header>
+
+<main class="layout">
+    <section class="board-panel" aria-label="Table">
+        <div id="board" class="board" aria-label="Table, north at the top"></div>
+        <p class="compass">North is up · (0,0) is the south-west corner</p>
+
+        <fieldset class="facing">
+            <legend>Facing for PLACE</legend>
+            <label><input type="radio" name="facing" value="NORTH" checked> North</label>
+            <label><input type="radio" name="facing" value="EAST"> East</label>
+            <label><input type="radio" name="facing" value="SOUTH"> South</label>
+            <label><input type="radio" name="facing" value="WEST"> West</label>
+        </fieldset>
+
+        <div class="controls">
+            <button type="button" data-command="LEFT" title="Left arrow">⟲ LEFT</button>
+            <button type="button" data-command="MOVE" title="Up arrow">▲ MOVE</button>
+            <button type="button" data-command="RIGHT" title="Right arrow">⟳ RIGHT</button>
+            <button type="button" data-command="REPORT" title="R">REPORT</button>
+        </div>
+
+        <p id="status" class="status" aria-live="polite">Loading…</p>
+        <button type="button" id="reset" class="secondary">Reset table</button>
+    </section>
+
+    <section class="side-panel">
+        <form id="command-form">
+            <label for="command-input">Command</label>
+            <div class="row">
+                <input id="command-input" autocomplete="off" spellcheck="false" placeholder="PLACE 1,2,NORTH">
+                <button type="submit">Send</button>
+            </div>
+        </form>
+
+        <form id="script-form">
+            <label for="script-input">Script: one command per line, sent one step at a time</label>
+            <textarea id="script-input" rows="6" spellcheck="false">PLACE 1,2,EAST
+MOVE
+MOVE
+LEFT
+MOVE
+REPORT</textarea>
+            <div class="row">
+                <button type="submit" id="run-script">Run step by step</button>
+                <button type="button" id="stop-script" class="secondary" disabled>Stop</button>
+            </div>
+        </form>
+
+        <div class="log-header">
+            <h2>Log</h2>
+            <span class="hint">newest first</span>
+        </div>
+        <ol id="log" class="log" aria-live="polite"></ol>
+    </section>
+</main>
+
+<footer>Keys: ↑ MOVE · ← LEFT · → RIGHT · R REPORT</footer>
+
+<script src="app.js"></script>
+</body>
+</html>
