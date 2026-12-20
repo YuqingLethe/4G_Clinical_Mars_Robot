@@ -47,13 +47,15 @@ One command per line; only `REPORT` prints a result (`X,Y,F`). Add `-v` to see w
 | Start from source | `./mvnw spring-boot:run` (Windows: `.\mvnw.cmd spring-boot:run`) |
 | Stop | Ctrl-C |
 
-| In the page | Action |
-|---|---|
-| Click a tile | `PLACE` there, facing the selected direction |
-| Buttons or keys `↑` `←` `→` `R` | `MOVE`, `LEFT`, `RIGHT`, `REPORT` |
-| Command box | Send any single command, e.g. `PLACE 1,2,NORTH` |
-| Script box | Send several commands one step at a time (paste a file from `samples/`) |
-| Log | Each command with its result, including why it was ignored |
+One robot, three equal ways to control it; the table and the log show the result of all three.
+
+| Part | Role | Clear button clears |
+|---|---|---|
+| **Table** | Output: robot position, pulse on success, shake when ignored | The robot (log keeps a `— table cleared —` marker) |
+| **Log** | Output: every command tagged `click` / `command` / `script`, with its result or the reason it was ignored | Log entries only |
+| ① **Click & drive** | Click a tile to `PLACE` (with the chosen facing); buttons or keys `↑` `←` `→` `R` | — |
+| ② **Command** | Type any single command, e.g. `PLACE 1,2,NORTH` | — (empties itself after Send) |
+| ③ **Script** | Several commands sent one step at a time (paste a file from `samples/`); ① and ② are locked while it runs | Script text only |
 
 ### API
 

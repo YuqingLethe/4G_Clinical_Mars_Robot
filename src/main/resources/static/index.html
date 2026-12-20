@@ -9,65 +9,85 @@
 <body>
 <header>
     <h1>Mars Robot Simulator</h1>
-    <p class="subtitle">Click a tile to PLACE the robot, then drive it with the buttons or the arrow keys.</p>
+    <p class="intro">One robot, three ways to control it. Everything shows on the table and in the log.</p>
 </header>
 
-<main class="layout">
-    <section class="board-panel" aria-label="Table">
-        <div id="board" class="board" aria-label="Table, north at the top"></div>
-        <p class="compass">North is up · (0,0) is the south-west corner</p>
-
-        <fieldset class="facing">
-            <legend>Facing for PLACE</legend>
-            <label><input type="radio" name="facing" value="NORTH" checked> North</label>
-            <label><input type="radio" name="facing" value="EAST"> East</label>
-            <label><input type="radio" name="facing" value="SOUTH"> South</label>
-            <label><input type="radio" name="facing" value="WEST"> West</label>
-        </fieldset>
-
-        <div class="controls">
-            <button type="button" data-command="LEFT" title="Left arrow">⟲ LEFT</button>
-            <button type="button" data-command="MOVE" title="Up arrow">▲ MOVE</button>
-            <button type="button" data-command="RIGHT" title="Right arrow">⟳ RIGHT</button>
-            <button type="button" data-command="REPORT" title="R">REPORT</button>
-        </div>
-
-        <p id="status" class="status" aria-live="polite">Loading…</p>
-        <button type="button" id="reset" class="secondary">Reset table</button>
-    </section>
-
-    <section class="side-panel">
-        <form id="command-form">
-            <label for="command-input">Command</label>
-            <div class="row">
-                <input id="command-input" autocomplete="off" spellcheck="false" placeholder="PLACE 1,2,NORTH">
-                <button type="submit">Send</button>
+<main>
+    <!-- Output: shared by all three inputs -->
+    <div class="output-row">
+        <section class="panel table-panel" aria-labelledby="table-title">
+            <div class="panel-header">
+                <h2 id="table-title">Table</h2>
+                <button type="button" id="clear-table" class="secondary small">Clear table</button>
             </div>
-        </form>
+            <div id="board" class="board" aria-label="Table, north at the top"></div>
+            <p class="hint">North is up · (0,0) is the south-west corner</p>
+            <p id="status" class="status" aria-live="polite">Loading…</p>
+        </section>
 
-        <form id="script-form">
-            <label for="script-input">Script: one command per line, sent one step at a time</label>
-            <textarea id="script-input" rows="6" spellcheck="false">PLACE 1,2,EAST
+        <section class="panel log-panel" aria-labelledby="log-title">
+            <div class="panel-header">
+                <h2 id="log-title">Log <span class="hint">newest first</span></h2>
+                <button type="button" id="clear-log" class="secondary small">Clear log</button>
+            </div>
+            <ol id="log" class="log" aria-live="polite"></ol>
+        </section>
+    </div>
+
+    <!-- Input: three equal ways to send commands to the same robot -->
+    <div class="input-row">
+        <section id="card-click" class="panel card" aria-labelledby="click-title">
+            <h2 id="click-title"><span class="step">1</span> Click &amp; drive</h2>
+            <fieldset class="facing">
+                <legend>Facing for PLACE</legend>
+                <label><input type="radio" name="facing" value="NORTH" checked> N</label>
+                <label><input type="radio" name="facing" value="EAST"> E</label>
+                <label><input type="radio" name="facing" value="SOUTH"> S</label>
+                <label><input type="radio" name="facing" value="WEST"> W</label>
+            </fieldset>
+            <p class="hint">Click a tile on the table to PLACE the robot, then:</p>
+            <div class="controls">
+                <button type="button" data-command="LEFT" title="Left arrow">⟲ LEFT</button>
+                <button type="button" data-command="MOVE" title="Up arrow">▲ MOVE</button>
+                <button type="button" data-command="RIGHT" title="Right arrow">⟳ RIGHT</button>
+                <button type="button" data-command="REPORT" title="R">REPORT</button>
+            </div>
+            <p class="hint">Keys: ↑ MOVE · ← LEFT · → RIGHT · R REPORT</p>
+            <p class="lock-note">Locked while the script runs</p>
+        </section>
+
+        <section id="card-command" class="panel card" aria-labelledby="command-title">
+            <h2 id="command-title"><span class="step">2</span> Command</h2>
+            <form id="command-form">
+                <label for="command-input" class="hint">Type any single command</label>
+                <div class="row">
+                    <input id="command-input" autocomplete="off" spellcheck="false" placeholder="PLACE 1,2,NORTH">
+                    <button type="submit">Send</button>
+                </div>
+            </form>
+            <p class="hint">PLACE X,Y,F · MOVE · LEFT · RIGHT · REPORT</p>
+            <p class="lock-note">Locked while the script runs</p>
+        </section>
+
+        <section id="card-script" class="panel card" aria-labelledby="script-title">
+            <h2 id="script-title"><span class="step">3</span> Script</h2>
+            <form id="script-form">
+                <label for="script-input" class="hint">One command per line, sent one step at a time</label>
+                <textarea id="script-input" rows="6" spellcheck="false">PLACE 1,2,EAST
 MOVE
 MOVE
 LEFT
 MOVE
 REPORT</textarea>
-            <div class="row">
-                <button type="submit" id="run-script">Run step by step</button>
-                <button type="button" id="stop-script" class="secondary" disabled>Stop</button>
-            </div>
-        </form>
-
-        <div class="log-header">
-            <h2>Log</h2>
-            <span class="hint">newest first</span>
-        </div>
-        <ol id="log" class="log" aria-live="polite"></ol>
-    </section>
+                <div class="row">
+                    <button type="submit" id="run-script">Run</button>
+                    <button type="button" id="stop-script" class="secondary" disabled>Stop</button>
+                    <button type="button" id="clear-script" class="secondary">Clear</button>
+                </div>
+            </form>
+        </section>
+    </div>
 </main>
-
-<footer>Keys: ↑ MOVE · ← LEFT · → RIGHT · R REPORT</footer>
 
 <script src="app.js"></script>
 </body>

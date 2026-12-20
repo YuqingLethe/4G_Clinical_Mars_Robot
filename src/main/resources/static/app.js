@@ -1,7 +1,7 @@
 "use strict";
 
-// Talks to the step-by-step API: every user action sends exactly one command, and the server
-// (one robot per browser session) answers with the new state and what happened.
+// One robot, three inputs (click & drive, command, script), two shared outputs (table, log).
+// Every input sends exactly one command per request; the server keeps the robot per session.
 
 const API = "/api/simulation";
 const STEP_DELAY_MS = 500;
@@ -12,6 +12,8 @@ const KEY_COMMANDS = { ArrowUp: "MOVE", ArrowLeft: "LEFT", ArrowRight: "RIGHT", 
 const board = document.getElementById("board");
 const status = document.getElementById("status");
 const log = document.getElementById("log");
+const clickCard = document.getElementById("card-click");
+const commandCard = document.getElementById("card-command");
 const commandForm = document.getElementById("command-form");
 const commandInput = document.getElementById("command-input");
 const scriptForm = document.getElementById("script-form");
@@ -41,19 +43,21 @@ async function request(path, body) {
     return data;
 }
 
-function sendCommand(command) {
+/** @param source "click", "command" or "script": shown in the log so it is clear who did what. */
+function sendCommand(command, source) {
     return enqueue(async () => {
         try {
             const state = await request("/commands", { command });
             render(state);
-            addLog(command, state.outcome);
+            animate(state);
+            addLog(source, command, state.outcome);
         } catch (error) {
-            addLog(command, { type: "ERROR", message: error.message });
+            addLog(source, command, { type: "ERROR", message: error.message });
         }
     });
 }
 
-// ---- rendering ---------------------------------------------------------------------------
+// ---- table -------------------------------------------------------------------------------
 
 function buildBoard(width, height) {
     board.replaceChildren();
@@ -82,47 +86,80 @@ function buildBoard(width, height) {
     boardSize = `${width}x${height}`;
 }
 
+function robotCell(robot) {
+    return robot ? board.querySelector(`.cell[data-x="${robot.x}"][data-y="${robot.y}"]`) : null;
+}
+
 function render(state) {
     const { width, height } = state.table;
     if (boardSize !== `${width}x${height}`) {
         buildBoard(width, height);
     }
+    const occupied = robotCell(state.robot);
     for (const cell of board.children) {
-        const here = state.robot && Number(cell.dataset.x) === state.robot.x && Number(cell.dataset.y) === state.robot.y;
-        cell.classList.toggle("occupied", Boolean(here));
-        cell.querySelector(".robot").textContent = here ? ARROWS[state.robot.facing] : "";
+        cell.classList.toggle("occupied", cell === occupied);
+        cell.querySelector(".robot").textContent = cell === occupied ? ARROWS[state.robot.facing] : "";
     }
     status.textContent = state.robot
         ? `Robot at ${state.robot.x},${state.robot.y} facing ${state.robot.facing}`
-        : "Robot is not on the table yet: click a tile to PLACE it";
+        : "Robot is not on the table yet";
 }
+
+/** Makes the effect of any input visible on the table: pulse on success, shake when ignored. */
+function animate(state) {
+    const type = state.outcome && state.outcome.type;
+    const effect = { UPDATED: "pulse", REPORTED: "flash", IGNORED: "shake" }[type];
+    const target = robotCell(state.robot) || (type === "IGNORED" ? board : null);
+    if (!effect || !target) {
+        return;
+    }
+    target.classList.remove("pulse", "flash", "shake");
+    void target.offsetWidth; // restart the animation if the same class is applied twice in a row
+    target.classList.add(effect);
+}
+
+// ---- log ---------------------------------------------------------------------------------
 
 function describe(outcome) {
     switch (outcome.type) {
         case "UPDATED": return "✓";
-        case "REPORTED": return `Output: ${outcome.message}`;
+        case "REPORTED": return `→ ${outcome.message}`;
         case "IGNORED": return outcome.message;
         case "SKIPPED": return "skipped (blank or comment)";
         default: return `error: ${outcome.message}`;
     }
 }
 
-function addLog(command, outcome) {
-    const item = document.createElement("li");
-    item.className = `log-${outcome.type.toLowerCase()}`;
-    const source = document.createElement("code");
-    source.textContent = command;
-    const result = document.createElement("span");
-    result.className = "result";
-    result.textContent = describe(outcome);
-    item.append(source, result);
+function appendLogItem(item) {
     log.prepend(item);
     while (log.children.length > MAX_LOG_ENTRIES) {
         log.lastElementChild.remove();
     }
 }
 
-// ---- user input --------------------------------------------------------------------------
+function addLog(source, command, outcome) {
+    const item = document.createElement("li");
+    item.className = `log-${outcome.type.toLowerCase()}`;
+    const tag = document.createElement("span");
+    tag.className = `source source-${source}`;
+    tag.textContent = source;
+    const text = document.createElement("code");
+    text.textContent = command;
+    const result = document.createElement("span");
+    result.className = "result";
+    result.textContent = describe(outcome);
+    item.append(tag, text, result);
+    appendLogItem(item);
+}
+
+function addLogMarker(text) {
+    const item = document.createElement("li");
+    item.className = "log-marker";
+    item.textContent = `— ${text} —`;
+    appendLogItem(item);
+}
+
+// ---- input 1: click & drive --------------------------------------------------------------
 
 function selectedFacing() {
     return document.querySelector("input[name=facing]:checked").value;
@@ -130,40 +167,50 @@ function selectedFacing() {
 
 board.addEventListener("click", (event) => {
     const cell = event.target.closest(".cell");
-    if (cell) {
-        sendCommand(`PLACE ${cell.dataset.x},${cell.dataset.y},${selectedFacing()}`);
+    if (cell && !scriptRunning) {
+        sendCommand(`PLACE ${cell.dataset.x},${cell.dataset.y},${selectedFacing()}`, "click");
     }
 });
 
 document.querySelectorAll("[data-command]").forEach((button) => {
-    button.addEventListener("click", () => sendCommand(button.dataset.command));
+    button.addEventListener("click", () => sendCommand(button.dataset.command, "click"));
 });
 
 document.addEventListener("keydown", (event) => {
     const typing = event.target.closest("input[type=text], input:not([type]), textarea");
-    if (typing || event.ctrlKey || event.metaKey || event.altKey) {
+    if (typing || scriptRunning || event.ctrlKey || event.metaKey || event.altKey) {
         return;
     }
     const command = KEY_COMMANDS[event.key];
     if (command) {
         event.preventDefault();
-        sendCommand(command);
+        sendCommand(command, "click");
     }
 });
+
+// ---- input 2: command --------------------------------------------------------------------
 
 commandForm.addEventListener("submit", (event) => {
     event.preventDefault();
     const command = commandInput.value.trim();
     if (command) {
-        sendCommand(command);
+        sendCommand(command, "command");
         commandInput.value = "";
     }
 });
 
+// ---- input 3: script ---------------------------------------------------------------------
+
+/** While a script plays, the other inputs are locked so their commands never interleave with it. */
 function setScriptRunning(running) {
     scriptRunning = running;
     runScriptButton.disabled = running;
     stopScriptButton.disabled = !running;
+    for (const card of [clickCard, commandCard]) {
+        card.classList.toggle("locked", running);
+        card.querySelectorAll("button, input").forEach((control) => { control.disabled = running; });
+    }
+    board.classList.toggle("locked", running);
 }
 
 scriptForm.addEventListener("submit", async (event) => {
@@ -171,12 +218,15 @@ scriptForm.addEventListener("submit", async (event) => {
     const lines = scriptInput.value.split(/\r?\n/)
         .map((line) => line.trim())
         .filter((line) => line && !line.startsWith("#"));
+    if (lines.length === 0) {
+        return;
+    }
     setScriptRunning(true);
     for (const line of lines) {
         if (!scriptRunning) {
             break;
         }
-        await sendCommand(line);
+        await sendCommand(line, "script");
         await new Promise((resolve) => setTimeout(resolve, STEP_DELAY_MS));
     }
     setScriptRunning(false);
@@ -184,17 +234,28 @@ scriptForm.addEventListener("submit", async (event) => {
 
 stopScriptButton.addEventListener("click", () => setScriptRunning(false));
 
-document.getElementById("reset").addEventListener("click", () => {
+document.getElementById("clear-script").addEventListener("click", () => {
+    scriptInput.value = "";
+    scriptInput.focus();
+});
+
+// ---- clear buttons on the outputs --------------------------------------------------------
+
+document.getElementById("clear-table").addEventListener("click", () => {
     setScriptRunning(false);
     enqueue(async () => {
         try {
             render(await request("/reset", {}));
-            log.replaceChildren();
+            addLogMarker("table cleared");
         } catch (error) {
-            addLog("RESET", { type: "ERROR", message: error.message });
+            addLog("click", "Clear table", { type: "ERROR", message: error.message });
         }
     });
 });
+
+document.getElementById("clear-log").addEventListener("click", () => log.replaceChildren());
+
+// ---- start -------------------------------------------------------------------------------
 
 enqueue(async () => {
     try {
