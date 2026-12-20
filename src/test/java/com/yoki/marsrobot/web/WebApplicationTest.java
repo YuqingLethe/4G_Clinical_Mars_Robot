@@ -54,6 +54,18 @@ class WebApplicationTest {
     }
 
     @Test
+    void tellsBrowsersToRevalidateTheUserInterfaceFiles() throws Exception {
+        for (String path : new String[] {"/", "/app.js", "/style.css"}) {
+            HttpResponse<String> response = get(path);
+
+            assertTrue(response.headers().firstValue("Cache-Control").orElse("").contains("no-cache"),
+                    path + " must not be cached without revalidation");
+            assertTrue(response.headers().firstValue("Last-Modified").isEmpty(),
+                    path + " must not send the 1980 build timestamp");
+        }
+    }
+
+    @Test
     void keepsTheRobotAcrossRequestsThroughTheSessionCookie() throws Exception {
         post("/api/simulation/commands", "{\"command\": \"PLACE 1,2,EAST\"}");
         post("/api/simulation/commands", "{\"command\": \"MOVE\"}");
