@@ -8,6 +8,8 @@ const STEP_DELAY_MS = 500;
 const MAX_LOG_ENTRIES = 200;
 const ARROWS = { NORTH: "▲", EAST: "▶", SOUTH: "▼", WEST: "◀" };
 const KEY_COMMANDS = { ArrowUp: "MOVE", ArrowLeft: "LEFT", ArrowRight: "RIGHT", r: "REPORT", R: "REPORT" };
+// Shown on load and restored by the Example button: the brief's example C, ending at 3,3,NORTH.
+const EXAMPLE_SCRIPT = ["PLACE 1,2,EAST", "MOVE", "MOVE", "LEFT", "MOVE", "REPORT"].join("\n");
 
 const board = document.getElementById("board");
 const status = document.getElementById("status");
@@ -234,6 +236,11 @@ scriptForm.addEventListener("submit", async (event) => {
 
 stopScriptButton.addEventListener("click", () => setScriptRunning(false));
 
+document.getElementById("example-script").addEventListener("click", () => {
+    scriptInput.value = EXAMPLE_SCRIPT;
+    scriptInput.focus();
+});
+
 document.getElementById("clear-script").addEventListener("click", () => {
     scriptInput.value = "";
     scriptInput.focus();
@@ -256,6 +263,8 @@ document.getElementById("clear-table").addEventListener("click", () => {
 document.getElementById("clear-log").addEventListener("click", () => log.replaceChildren());
 
 // ---- start -------------------------------------------------------------------------------
+
+scriptInput.value = EXAMPLE_SCRIPT;
 
 enqueue(async () => {
     try {

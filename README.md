@@ -55,7 +55,7 @@ One robot, three equal ways to control it; the table and the log show the result
 | **Log** | Output: every command tagged `click` / `command` / `script`, with its result or the reason it was ignored | Log entries only |
 | ① **Click & drive** | Click a tile to `PLACE` (with the chosen facing); buttons or keys `↑` `←` `→` `R` | — |
 | ② **Command** | Type any single command, e.g. `PLACE 1,2,NORTH` | — (empties itself after Send) |
-| ③ **Script** | Several commands sent one step at a time (paste a file from `samples/`); ① and ② are locked while it runs | Script text only |
+| ③ **Script** | Several commands sent one step at a time (paste a file from `samples/`); ① and ② are locked while it runs. **Example** puts the example script back | Script text only |
 
 ### API
 
